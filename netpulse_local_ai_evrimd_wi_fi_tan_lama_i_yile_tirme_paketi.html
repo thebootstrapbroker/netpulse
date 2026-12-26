@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse Local AI — Çevrimdışı Wi-Fi Tanılama & İyileştirme Paketi</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          },
+          colors: {
+            obsidian: {
+              950: '#050912',
+              900: '#09101d',
+              850: '#0d1627',
+              800: '#111d33',
+              700: '#1a2946'
+            },
+            pulse: {
+              cyan: '#22d3ee',
+              teal: '#14b8a6',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              rose: '#f43f5e'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #050912;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(34, 211, 238, 0.08), transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(20, 184, 166, 0.07), transparent 36%),
+        radial-gradient(circle at 50% 100%, rgba(16, 185, 129, 0.05), transparent 45%);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+
+    .glass-panel {
+      background: linear-gradient(180deg, rgba(15, 25, 44, 0.9) 0%, rgba(10, 17, 31, 0.94) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.14);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .glass-card {
+      background: linear-gradient(180deg, rgba(17, 29, 51, 0.78) 0%, rgba(11, 19, 35, 0.88) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.13);
+      transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .glass-card:hover {
+      border-color: rgba(34, 211, 238, 0.3);
+    }
+
+    .telemetry-grid {
+      background-size: 24px 24px;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+    }
+
+    @keyframes radarPulse {
+      0% { transform: scale(0.7); opacity: 0.75; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    .radar-ring {
+      transform-origin: center;
+      animation: radarPulse 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    @keyframes scanSweep {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+
+    .scan-bar {
+      animation: scanSweep 1.2s ease-in-out infinite;
+    }
+
+    .draggable-active {
+      cursor: grab;
+    }
+    .draggable-active:active {
+      cursor: grabbing;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(9, 16, 29, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.45);
+    }
+  </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-100">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5 space-y-4">
+
+    <!-- Top Command Header -->
+    <header class="glass-panel rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+      <div class="flex items-center gap-3.5">
+        <div class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500/25 via-teal-500/15 to-slate-900 border border-cyan-400/30 shadow-inner">
+          <svg class="h-6 w-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="2 12 6 12 9 4 14 20 17 12 22 12"></polyline>
+          </svg>
+          <span id="liveDot" class="absolute -top-1 -right-1 flex h-3 w-3">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-400 border border-obsidian-950"></span>
+          </span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight text-white">NetPulse Local AI</h1>
+            <span class="inline-flex items-center gap-1 rounded-full bg-cyan-500/10 border border-cyan-400/25 px-2 py-0.5 text-[11px] font-medium text-cyan-300 font-mono">
+              v1.3.0
+            </span>
+            <span id="bandLockBadge" class="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-400/30 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+              <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+              <span>2.4 / 5 GHz Karma</span>
+            </span>
+            <span id="telemetryModeBadge" class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-slate-800/90 border border-slate-700 px-2.5 py-0.5 text-[11px] font-medium text-slate-300" title="Tarayıcı güvenliği gereği donanım Wi-Fi verisi simüle edilir; oda düzenleyiciden kendi dBm ölçümünü girebilirsin.">
+              <i data-lucide="cpu" class="w-3 h-3 text-cyan-400"></i>
+              <span>Simülasyon / Manuel Ölçüm</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5 truncate">
+            Özelleştirilebilir kat planı, oda bazlı Wi-Fi haritalama ve öncelikli iyileştirme öneri motoru
+          </p>
+        </div>
+      </div>
+
+      <!-- Controls Toolbar -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative">
+          <label for="scenarioSelect" class="sr-only">Ağ Senaryosu</label>
+          <select id="scenarioSelect" class="appearance-none rounded-xl bg-obsidian-900/90 border border-slate-700/80 hover:border-cyan-400/40 text-xs font-medium text-slate-200 pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 cursor-pointer">
+            <option value="home">Profil: Ev Ağı (Kararsız)</option>
+            <option value="dorm">Profil: Yurt / Kampüs (Yoğun)</option>
+            <option value="studio">Profil: Oyun & Yayın Odası</option>
+          </select>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"></i>
+        </div>
+
+        <button id="toggleMonitorBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 px-3 py-2 text-xs font-medium text-cyan-200 transition">
+          <i data-lucide="pause" class="w-3.5 h-3.5" id="toggleMonitorIcon"></i>
+          <span id="toggleMonitorText">Duraklat</span>
+        </button>
+
+        <button id="triggerSpikeBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 px-3 py-2 text-xs font-medium text-amber-200 transition">
+          <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+          <span>Sıçrama Test Et</span>
+        </button>
+
+        <button id="exportReportBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 transition">
+          <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Rapor</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Telemetry Strip -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5" aria-label="Anlık Ağ Metrikleri">
+      <!-- KPI 1: Ping -->
+      <div class="glass-card rounded-2xl p-4 relative overflow-hidden">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-medium text-slate-400">
+            <i data-lucide="activity" class="w-4 h-4 text-cyan-400"></i>
+            <span>Anlık Ping (RTT)</span>
+          </div>
+          <span id="kpiPingBadge" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+            Normal • Hızlı
+          </span>
+        </div>
+        <div class="mt-2.5 flex items-baseline justify-between gap-2">
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpiPingVal" class="text-2xl sm:text-3xl font-bold tracking-tight font-mono text-white">16</span>
+            <span class="text-xs font-medium text-slate-400 font-mono">ms</span>
+          </div>
+          <span id="kpiPingMeta" class="text-[11px] text-slate-400 font-mono">Ort: 18 ms • Pik: 148 ms</span>
+        </div>
+        <div class="mt-3 h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+          <div id="kpiPingBar" class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300" style="width: 24%"></div>
+        </div>
+      </div>
+
+      <!-- KPI 2: Jitter -->
+      <div class="glass-card rounded-2xl p-4 relative overflow-hidden">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-medium text-slate-400">
+            <i data-lucide="waves" class="w-4 h-4 text-teal-400"></i>
+            <span>Jitter (Dalgalanma)</span>
+          </div>
+          <span id="kpiJitterBadge" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25">
+            Dalgalı
+          </span>
+        </div>
+        <div class="mt-2.5 flex items-baseline justify-between gap-2">
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpiJitterVal" class="text-2xl sm:text-3xl font-bold tracking-tight font-mono text-white">4.8</span>
+            <span class="text-xs font-medium text-slate-400 font-mono">ms</span>
+          </div>
+          <span id="kpiJitterMeta" class="text-[11px] text-slate-400 font-mono">Aralık: 1.4 – 9.2 ms</span>
+        </div>
+        <div class="mt-3 h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+          <div id="kpiJitterBar" class="h-full rounded-full bg-gradient-to-r from-teal-400 to-amber-400 transition-all duration-300" style="width: 38%"></div>
+        </div>
+      </div>
+
+      <!-- KPI 3: Signal Strength -->
+      <div class="glass-card rounded-2xl p-4 relative overflow-hidden">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-medium text-slate-400">
+            <i data-lucide="wifi" class="w-4 h-4 text-emerald-400"></i>
+            <span>Sinyal Gücü (RSSI)</span>
+          </div>
+          <span id="kpiSignalBadge" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+            Güçlü • 5 GHz
+          </span>
+        </div>
+        <div class="mt-2.5 flex items-baseline justify-between gap-2">
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpiSignalVal" class="text-2xl sm:text-3xl font-bold tracking-tight font-mono text-white">-54</span>
+            <span class="text-xs font-medium text-slate-400 font-mono">dBm</span>
+          </div>
+          <span id="kpiSignalRoom" class="text-[11px] text-cyan-300 font-medium truncate max-w-[155px]">Çalışma Masası A</span>
+        </div>
+        <div class="mt-3 h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+          <div id="kpiSignalBar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300" style="width: 82%"></div>
+        </div>
+      </div>
+
+      <!-- KPI 4: Network Health Score -->
+      <div class="glass-card rounded-2xl p-4 relative overflow-hidden">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-medium text-slate-400">
+            <i data-lucide="gauge" class="w-4 h-4 text-cyan-300"></i>
+            <span>Ağ Sağlık Skoru</span>
+          </div>
+          <span id="kpiLossBadge" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/25 font-mono">
+            Kayıp: %1.4
+          </span>
+        </div>
+        <div class="mt-2.5 flex items-baseline justify-between gap-2">
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpiHealthVal" class="text-2xl sm:text-3xl font-bold tracking-tight font-mono text-white">68</span>
+            <span class="text-xs font-medium text-slate-400 font-mono">/ 100</span>
+          </div>
+          <span id="kpiFixesCount" class="text-[11px] text-slate-400">0 / 5 öneri uygulandı</span>
+        </div>
+        <div class="mt-3 h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+          <div id="kpiHealthBar" class="h-full rounded-full bg-gradient-to-r from-amber-400 to-cyan-400 transition-all duration-300" style="width: 68%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Split Workspace: Floor Plan Mapper + Live RTT/Jitter Telemetry -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Left: Indoor Signal & Dead-Zone Mapper with Floor & Room Editor -->
+      <div class="lg:col-span-5 glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="map" class="w-4 h-4 text-cyan-400"></i>
+            <h2 class="text-sm font-semibold text-white">Kat &amp; Oda Sinyal Haritası</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="toggleLayoutEditBtn" type="button" class="inline-flex items-center gap-1 rounded-lg bg-slate-800/90 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-400/40 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition" title="Odaları ve modemi sürükleyerek yeniden konumlandır">
+              <i data-lucide="move" class="w-3.5 h-3.5"></i>
+              <span id="layoutEditText">Yerleşim</span>
+            </button>
+            <button id="scanRoomBtn" type="button" class="inline-flex items-center gap-1 rounded-lg bg-slate-800/90 hover:bg-cyan-500/20 border border-slate-700 hover:border-cyan-400/40 px-2.5 py-1 text-[11px] font-medium text-cyan-200 transition">
+              <i data-lucide="radar" class="w-3.5 h-3.5"></i>
+              <span>Tara</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Floor Switcher Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-obsidian-950/75 border border-slate-800/90 rounded-xl p-1.5">
+          <div id="floorTabs" class="flex flex-wrap items-center gap-1"></div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="addFloorBtn" type="button" class="inline-flex items-center gap-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 px-2 py-1 text-[11px] font-medium text-cyan-200 transition" title="Yeni kat ekle">
+              <i data-lucide="layers" class="w-3 h-3"></i>
+              <span>+ Kat</span>
+            </button>
+            <button id="editFloorBtn" type="button" class="inline-flex items-center justify-center rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 p-1 text-slate-300 transition" title="Aktif katı düzenle">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Edit Mode Hint Banner -->
+        <div id="layoutEditBanner" class="hidden flex items-center justify-between gap-2 rounded-xl bg-amber-500/10 border border-amber-400/30 px-3 py-2 text-[11px] text-amber-200">
+          <span class="flex items-center gap-1.5">
+            <i data-lucide="hand" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+            <span>Sürükle-bırak açık: Odaları veya <strong>MODEM</strong> ikonunu haritada sürükleyebilirsin.</span>
+          </span>
+        </div>
+
+        <!-- Interactive Dynamic SVG Floor Plan -->
+        <div class="relative rounded-xl bg-obsidian-950/90 border border-slate-800/90 p-3 telemetry-grid overflow-hidden">
+          <div id="scanOverlay" class="hidden absolute inset-0 z-20 pointer-events-none overflow-hidden">
+            <div class="scan-bar h-full w-1/3 bg-gradient-to-r from-transparent via-cyan-400/20 to-transparent border-r border-cyan-300/60"></div>
+          </div>
+
+          <svg id="floorPlanSvg" viewBox="0 0 420 230" class="w-full h-auto select-none touch-none" role="img" aria-label="İç mekan Wi-Fi sinyal haritası"></svg>
+        </div>
+
+        <!-- Room List Header + Add Room Button -->
+        <div class="flex items-center justify-between gap-2">
+          <span id="roomListHeading" class="text-xs font-medium text-slate-300">Kattaki Odalar (4)</span>
+          <button id="addRoomBtn" type="button" class="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 px-2.5 py-1 text-[11px] font-medium text-emerald-200 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Oda Ekle</span>
+          </button>
+        </div>
+
+        <!-- Room List Selector -->
+        <div id="roomList" class="space-y-1.5 max-h-52 overflow-y-auto pr-0.5"></div>
+
+        <!-- Channel Congestion Mini Spectrum -->
+        <div class="rounded-xl bg-obsidian-950/80 border border-slate-800/90 p-3">
+          <div class="flex items-center justify-between text-[11px] mb-2">
+            <span class="font-medium text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="radio" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span>Wi-Fi Kanal Yoğunluğu</span>
+            </span>
+            <span id="channelStatusText" class="font-mono text-amber-300">2.4 GHz Ch 6 Çakışması</span>
+          </div>
+          <div id="channelBars" class="grid grid-cols-6 gap-1.5 items-end h-10"></div>
+        </div>
+      </div>
+
+      <!-- Right: Live RTT & Jitter Telemetry Oscilloscope -->
+      <div class="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="line-chart" class="w-4 h-4 text-cyan-400"></i>
+              <h2 class="text-sm font-semibold text-white">Canlı RTT &amp; Jitter İzleyici</h2>
+            </div>
+            <p id="chartSubtitle" class="text-xs text-slate-400 mt-0.5">
+              Seçili oda: Çalışma Masası A • Sürekli paket gidiş-dönüş süresi takibi
+            </p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-mono">
+            <span class="inline-flex items-center gap-1.5 text-cyan-300">
+              <span class="h-2 w-2 rounded-full bg-cyan-400"></span>
+              Ping (ms)
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-amber-300">
+              <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+              Jitter (ms)
+            </span>
+          </div>
+        </div>
+
+        <!-- Fixed-Height Chart Container -->
+        <div class="relative h-64 sm:h-72 w-full rounded-xl bg-obsidian-950/85 border border-slate-800/90 p-3 telemetry-grid">
+          <div id="spikeCallout" class="hidden absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 px-2.5 py-1 text-[11px] font-medium text-amber-200 shadow-lg backdrop-blur-sm">
+            <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span id="spikeCalloutText">Sıçrama algılandı: 148 ms</span>
+          </div>
+          <canvas id="telemetryChart"></canvas>
+        </div>
+
+        <!-- Recent Spike & Event Log -->
+        <div class="rounded-xl bg-obsidian-950/80 border border-slate-800/90 p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+              <i data-lucide="terminal" class="w-3.5 h-3.5 text-teal-400"></i>
+              <span>Yerel Telemetri Günlüğü</span>
+            </span>
+            <button id="clearLogBtn" type="button" class="text-[11px] text-slate-400 hover:text-cyan-300 transition">Temizle</button>
+          </div>
+          <div id="eventLogList" class="space-y-1.5 max-h-36 overflow-y-auto pr-1 font-mono text-[11px]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Smart Diagnosis & Improvement Recommendations Engine (Core Star Section) -->
+    <section class="glass-panel rounded-2xl p-4 sm:p-5 space-y-4" aria-label="İyileştirme Önerileri">
+      <!-- Diagnosis Banner -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+              <i data-lucide="sparkles" class="w-4 h-4 text-cyan-400"></i>
+              <span>Akıllı Tanılama &amp; İyileştirme Önerileri</span>
+            </span>
+            <span id="diagStatusPill" class="inline-flex items-center rounded-full bg-rose-500/15 border border-rose-400/30 px-2.5 py-0.5 text-[11px] font-medium text-rose-300">
+              2 Kritik / Yüksek Sorun
+            </span>
+          </div>
+          <p id="diagSummaryText" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Periyodik ping sıçramaları 2.4 GHz ve 5 GHz bantları arasındaki agresif geçişlerden ve komşu kanal çakışmasından kaynaklanıyor. Aşağıdaki öncelikli adımları uygulayarak gecikmeyi sabitleyebilirsiniz.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="applyAllCriticalBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-obsidian-950 font-semibold px-3.5 py-2 text-xs shadow-lg shadow-cyan-500/20 transition">
+            <i data-lucide="check-check" class="w-4 h-4"></i>
+            <span>Kritikleri Uygula</span>
+          </button>
+          <button id="resetFixesBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 px-3 py-2 text-xs font-medium text-slate-300 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Sıfırla</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Tabs + Estimated Impact Summary -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="inline-flex flex-wrap items-center gap-1.5 bg-obsidian-950/80 p-1 rounded-xl border border-slate-800" role="tablist">
+          <button type="button" data-filter="all" class="rec-filter-btn rounded-lg px-3 py-1.5 text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition">
+            Tümü (<span id="countAll">5</span>)
+          </button>
+          <button type="button" data-filter="critical" class="rec-filter-btn rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition">
+            Kritik &amp; Yüksek (<span id="countCritical">2</span>)
+          </button>
+          <button type="button" data-filter="pending" class="rec-filter-btn rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition">
+            Bekleyen (<span id="countPending">5</span>)
+          </button>
+          <button type="button" data-filter="applied" class="rec-filter-btn rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition">
+            Uygulanan (<span id="countApplied">0</span>)
+          </button>
+        </div>
+
+        <div id="impactSummaryBanner" class="inline-flex items-center gap-2 text-xs text-slate-300 bg-obsidian-950/70 border border-slate-800 rounded-xl px-3 py-1.5">
+          <i data-lucide="trending-up" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span>Tahmini kazanç: <strong id="estimatedGainText" class="text-emerald-300 font-mono">-110 ms pik • +15 dBm</strong></span>
+        </div>
+      </div>
+
+      <!-- Recommendation Cards Grid -->
+      <div id="recommendationsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- Footer Privacy & Simulation Note -->
+    <footer class="flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500 px-1 pb-2">
+      <div class="flex items-center gap-1.5">
+        <i data-lucide="info" class="w-3.5 h-3.5 text-cyan-500/80"></i>
+        <span>Tarayıcı kısıtlamaları nedeniyle Wi-Fi donanım sinyali simüle edilir; oda düzenleyiciden kendi gerçek dBm/ping ölçümlerini girebilirsin.</span>
+      </div>
+      <span class="font-mono text-slate-600">NetPulse Local Engine • Offline Diagnostics</span>
+    </footer>
+  </div>
+
+  <!-- Room Add / Edit Modal -->
+  <div id="roomModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="roomModalTitle">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-5 space-y-4 border border-cyan-400/25">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="door-open" class="w-5 h-5 text-cyan-400"></i>
+          <h3 id="roomModalTitle" class="text-sm font-semibold text-white">Oda Düzenle</h3>
+        </div>
+        <button id="closeRoomModalBtn" type="button" class="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-slate-800 transition" aria-label="Kapat">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="roomForm" class="space-y-3">
+        <div>
+          <label for="roomNameInput" class="block text-xs font-medium text-slate-300 mb-1">Oda Adı</label>
+          <input id="roomNameInput" type="text" required maxlength="32" placeholder="Örn: Salon, Oyun Odası, Balkon" class="w-full rounded-xl bg-obsidian-950 border border-slate-700 focus:border-cyan-400 px-3 py-2 text-xs text-white focus:outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="roomDbmInput" class="block text-xs font-medium text-slate-300 mb-1">Sinyal Gücü (dBm)</label>
+            <input id="roomDbmInput" type="number" min="-92" max="-35" required class="w-full rounded-xl bg-obsidian-950 border border-slate-700 focus:border-cyan-400 px-3 py-2 text-xs font-mono text-white focus:outline-none" />
+          </div>
+          <div>
+            <label for="roomPingInput" class="block text-xs font-medium text-slate-300 mb-1">Temel Ping (ms)</label>
+            <input id="roomPingInput" type="number" min="5" max="250" required class="w-full rounded-xl bg-obsidian-950 border border-slate-700 focus:border-cyan-400 px-3 py-2 text-xs font-mono text-white focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="roomJitterInput" class="block text-xs font-medium text-slate-300 mb-1">Jitter (ms)</label>
+            <input id="roomJitterInput" type="number" step="0.1" min="0.5" max="80" required class="w-full rounded-xl bg-obsidian-950 border border-slate-700 focus:border-cyan-400 px-2.5 py-2 text-xs font-mono text-white focus:outline-none" />
+          </div>
+          <div>
+            <label for="roomBandSelect" class="block text-xs font-medium text-slate-300 mb-1">Bant</label>
+            <select id="roomBandSelect" class="w-full rounded-xl bg-obsidian-950 border border-slate-700 focus:border-cyan-400 px-2.5 py-2 text-xs text-white focus:outline-none">
+              <option value="5 GHz">5 GHz</option>
+              <option value="2.4 GHz">2.4 GHz</option>
+              <option value="6 GHz">6 GHz</option>
+            </select>
+          </div>
+          <div>
+            <label for="roomSizeSelect" class="block text-xs font-medium text-slate-300 mb-1">Boyut</label>
+            <select id="roomSizeSelect" class="w-full rounded-xl bg-obsidian-950 border border-slate-700 focus:border-cyan-400 px-2.5 py-2 text-xs text-white focus:outline-none">
+              <option value="sm">Küçük</option>
+              <option value="md">Orta</option>
+              <option value="lg">Geniş</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-300 pt-1 cursor-pointer">
+          <input id="roomManualDbmCheck" type="checkbox" class="rounded border-slate-600 bg-obsidian-950 text-cyan-500 focus:ring-cyan-500" />
+          <span>Manuel ölçüm olarak kilitle (modem taşınınca dBm otomatik değişmesin)</span>
+        </label>
+
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-800">
+          <button id="deleteRoomBtn" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 px-3 py-2 text-xs font-medium text-rose-300 transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Odayı Sil</span>
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="cancelRoomModalBtn" type="button" class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 transition">
+              İptal
+            </button>
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-obsidian-950 font-semibold px-4 py-2 text-xs transition">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              <span>Kaydet</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Floor Add / Edit Modal -->
+  <div id="floorModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="floorModalTitle">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-5 space-y-4 border border-cyan-400/25">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="layers" class="w-5 h-5 text-cyan-400"></i>
+          <h3 id="floorModalTitle" class="text-sm font-semibold text-white">Kat Düzenle</h3>
+        </div>
+        <button id="closeFloorModalBtn" type="button" class="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-slate-800 transition" aria-label="Kapat">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="floorForm" class="space-y-3">
+        <div>
+          <label for="floorNameInput" class="block text-xs font-medium text-slate-300 mb-1">Kat Adı</label>
+          <input id="floorNameInput" type="text" required maxlength="28" placeholder="Örn: Zemin Kat, 2. Kat, Çatı Katı" class="w-full rounded-xl bg-obsidian-950 border border-slate-700 focus:border-cyan-400 px-3 py-2 text-xs text-white focus:outline-none" />
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-300 pt-1 cursor-pointer">
+          <input id="floorHasRouterCheck" type="checkbox" class="rounded border-slate-600 bg-obsidian-950 text-cyan-500 focus:ring-cyan-500" />
+          <span>Ana Modem bu katta bulunuyor (Diğer katlarda tavan zayıflaması -9 dBm uygulanır)</span>
+        </label>
+
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-800">
+          <button id="deleteFloorBtn" type="button" class="hidden inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 px-3 py-2 text-xs font-medium text-rose-300 transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Katı Sil</span>
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="cancelFloorModalBtn" type="button" class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-300 transition">
+              İptal
+            </button>
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-obsidian-950 font-semibold px-4 py-2 text-xs transition">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              <span>Kaydet</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Report Modal -->
+  <div id="reportModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+    <div class="glass-panel rounded-2xl max-w-xl w-full p-5 space-y-4 border border-cyan-400/25">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="file-json" class="w-5 h-5 text-cyan-400"></i>
+          <h3 id="reportModalTitle" class="text-sm font-semibold text-white">Yerel Tanılama &amp; İyileştirme Raporu</h3>
+        </div>
+        <button id="closeReportModalBtn" type="button" class="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-slate-800 transition" aria-label="Kapat">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <pre id="reportJsonOutput" class="rounded-xl bg-obsidian-950 border border-slate-800 p-3.5 text-[11px] font-mono text-cyan-200 max-h-72 overflow-auto whitespace-pre-wrap"></pre>
+      <div class="flex items-center justify-end gap-2">
+        <button id="copyReportBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>JSON Kopyala</span>
+        </button>
+        <button id="downloadReportBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-obsidian-950 font-semibold px-3.5 py-2 text-xs transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>.JSON İndir</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // NetPulse Local AI v1.3 — Customizable Floors/Rooms + Recommendations Engine
+    // =========================================================================
+
+    const ROOM_SIZES = {
+      sm: { w: 120, h: 74 },
+      md: { w: 176, h: 92 },
+      lg: { w: 204, h: 106 }
+    };
+
+    const SCENARIOS = {
+      home: {
+        name: 'Ev Ağı (Kararsız)',
+        baseLoss: 1.4,
+        spikeChance: 0.16,
+        spikeMagnitude: 128,
+        dbmOffset: 0,
+        pingOffset: 0,
+        jitterOffset: 0,
+        channels: [
+          { label: '2.4 Ch1', load: 74, band: '2.4' },
+          { label: '2.4 Ch6', load: 92, band: '2.4' },
+          { label: '2.4 Ch11', load: 68, band: '2.4' },
+          { label: '5G Ch36', load: 22, band: '5' },
+          { label: '5G Ch44', load: 18, band: '5' },
+          { label: '5G Ch149', load: 31, band: '5' }
+        ]
+      },
+      dorm: {
+        name: 'Yurt / Kampüs (Yoğun)',
+        baseLoss: 2.8,
+        spikeChance: 0.25,
+        spikeMagnitude: 165,
+        dbmOffset: -5,
+        pingOffset: 9,
+        jitterOffset: 3.4,
+        channels: [
+          { label: '2.4 Ch1', load: 95, band: '2.4' },
+          { label: '2.4 Ch6', load: 98, band: '2.4' },
+          { label: '2.4 Ch11', load: 89, band: '2.4' },
+          { label: '5G Ch36', load: 42, band: '5' },
+          { label: '5G Ch44', load: 35, band: '5' },
+          { label: '5G Ch149', load: 28, band: '5' }
+        ]
+      },
+      studio: {
+        name: 'Oyun & Yayın Odası',
+        baseLoss: 0.6,
+        spikeChance: 0.11,
+        spikeMagnitude: 95,
+        dbmOffset: 4,
+        pingOffset: -3,
+        jitterOffset: -0.9,
+        channels: [
+          { label: '2.4 Ch1', load: 52, band: '2.4' },
+          { label: '2.4 Ch6', load: 71, band: '2.4' },
+          { label: '2.4 Ch11', load: 49, band: '2.4' },
+          { label: '5G Ch36', load: 14, band: '5' },
+          { label: '5G Ch44', load: 16, band: '5' },
+          { label: '5G Ch149', load: 19, band: '5' }
+        ]
+      }
+    };
+
+    function createDefaultFloors() {
+      return [
+        {
+          id: 'floor-1',
+          name: '1. Kat (Ana Kat)',
+          hasRouter: true,
+          routerPos: { x: 112, y: 74 },
+          rooms: [
+            { id: 'desk', name: 'Çalışma Masası A', baseDbm: -52, basePing: 14, baseJitter: 2.8, band: '5 GHz', channel: 'Ch 36', x: 16, y: 16, w: 182, h: 102, size: 'md', manualDbm: false },
+            { id: 'hallway', name: 'Koridor', baseDbm: -76, basePing: 34, baseJitter: 9.4, band: '2.4 GHz', channel: 'Ch 6', x: 204, y: 16, w: 200, h: 86, size: 'md', manualDbm: false },
+            { id: 'bedroom', name: 'Yatak Odası', baseDbm: -64, basePing: 21, baseJitter: 4.5, band: '5 GHz', channel: 'Ch 36', x: 16, y: 124, w: 182, h: 90, size: 'md', manualDbm: false },
+            { id: 'kitchen', name: 'Mutfak', baseDbm: -68, basePing: 26, baseJitter: 6.1, band: '2.4 GHz', channel: 'Ch 6', x: 204, y: 108, w: 200, h: 106, size: 'lg', manualDbm: false }
+          ]
+        }
+      ];
+    }
+
+    const RECOMMENDATIONS = [
+      {
+        id: 'lock-5ghz',
+        priority: 'critical',
+        priorityLabel: 'Kritik',
+        title: '5 GHz Kanal 36\'ya Kilitle ve Roaming Hassasiyetini Düşür',
+        category: 'Sıçrama Önleme',
+        impactBadge: '-110 ms pik önleme',
+        diagnosis: 'Cihazınız 2.4 GHz ile 5 GHz arasında sık geçiş (band steering) yaparken 40-60 saniyede bir 120+ ms gecikme sıçramaları oluşuyor.',
+        steps: [
+          'Modem arayüzünden (192.168.1.1) 2.4 GHz ve 5 GHz SSID adlarını ayırın.',
+          '5 GHz kanalını "Otomatik" yerine temiz olan Kanal 36 veya 44 olarak sabitleyin.',
+          'Bilgisayar ağ bağdaştırıcısı ayarlarından "Roaming Aggressiveness" değerini "Lowest" (En Düşük) yapın.'
+        ],
+        effects: { pingDelta: -4, jitterDelta: -2.2, dbmBonus: 2, lossDelta: -0.6, spikeReduction: 0.72, locks5Ghz: true }
+      },
+      {
+        id: 'mesh-hallway',
+        priority: 'high',
+        priorityLabel: 'Yüksek',
+        title: 'Ölü Bölgeler İçin Ara Mesh Düğümü Konumlandır',
+        category: 'Kapsama Alanı',
+        impactBadge: '+15 dBm ölü bölge sinyali',
+        diagnosis: 'Zayıf sinyal alan odalarda ve modemden uzak katlarda duvar/tavan zayıflaması nedeniyle sinyal kritik eşiğin altına düşüyor.',
+        steps: [
+          'Ana modem ile zayıf sinyal alan oda/kat arasındaki yarı mesafeye bir Wi-Fi 6 Mesh düğümü yerleştirin.',
+          'Düğümü kalın duvar köşelerinden ve mikrodalga gibi 2.4 GHz parazit kaynaklarından en az 1.5 m uzak tutun.',
+          'Geri bağlantı (backhaul) için mümkünse Ethernet veya özel 5 GHz kanalını etkinleştirin.'
+        ],
+        effects: { pingDelta: -6, jitterDelta: -2.6, dbmBonus: 15, weakRoomsBoost: true, lossDelta: -0.5, spikeReduction: 0.25, enablesMesh: true }
+      },
+      {
+        id: 'channel-width',
+        priority: 'medium',
+        priorityLabel: 'Orta',
+        title: '5 GHz Kanal Genişliğini 80 MHz (DFS Dışı) Olarak Sabitle',
+        category: 'Kararlılık',
+        impactBadge: '-2.4 ms jitter',
+        diagnosis: '160 MHz veya DFS kanallarında radar algılama geçişleri anlık bağlantı kopmalarına ve yüksek jitter dalgalanmalarına yol açıyor.',
+        steps: [
+          'Router kablosuz gelişmiş ayarlarından 5 GHz kanal genişliğini 80 MHz olarak seçin.',
+          'DFS (Kanal 52–144) yerine DFS dışı Kanal 36, 40, 44 veya 48 aralığını kullanın.',
+          'Değişikliği kaydedip 30 saniye boyunca canlı RTT grafiğindeki dalgalanmayı doğrulayın.'
+        ],
+        effects: { pingDelta: -2, jitterDelta: -1.6, dbmBonus: 1, lossDelta: -0.2, spikeReduction: 0.18 }
+      },
+      {
+        id: 'qos-wmm',
+        priority: 'medium',
+        priorityLabel: 'Orta',
+        title: 'QoS ve WMM Önceliklendirmesini Gerçek Zamanlı Trafiğe Ayarla',
+        category: 'Trafik Yönetimi',
+        impactBadge: '-%0.9 paket kaybı',
+        diagnosis: 'Arka plan bulut yedeklemeleri ve akış cihazları bant genişliğini doldurduğunda oyun ve görüntülü görüşme paketleri kuyruğa giriyor.',
+        steps: [
+          'Router ayarlarından QoS (Hizmet Kalitesi) veya Smart Queue Management (SQM) özelliğini açın.',
+          'Çalışma bilgisayarınızı veya oyun konsolunuzu "En Yüksek Öncelik" (Real-Time / UDP) sınıfına ekleyin.',
+          'Upload bant genişliği sınırını toplam hızınızın %90\'ına ayarlayarak bufferbloat\'ı engelleyin.'
+        ],
+        effects: { pingDelta: -3, jitterDelta: -1.4, dbmBonus: 0, lossDelta: -0.7, spikeReduction: 0.15 }
+      },
+      {
+        id: 'iot-isolate',
+        priority: 'low',
+        priorityLabel: 'Düşük',
+        title: 'Eski 2.4 GHz Akıllı Ev Cihazlarını Ayrı Misafir / IoT Ağına Taşı',
+        category: 'Parazit Azaltma',
+        impactBadge: '%28 daha az yoğunluk',
+        diagnosis: 'Eski 802.11n akıllı priz ve sensörler aynı kanalda daha uzun hava süresi (airtime) tüketerek diğer cihazların bekleme süresini artırıyor.',
+        steps: [
+          'Modemde yalnızca 2.4 GHz üzerinde çalışan ayrı bir "IoT" misafir ağı oluşturun.',
+          'Akıllı ampuller, robot süpürge ve mutfak cihazlarını bu ağa taşıyın.',
+          'Ana 5 GHz ağında yalnızca laptop, telefon ve düşük gecikmeli cihazları bırakın.'
+        ],
+        effects: { pingDelta: -1.5, jitterDelta: -0.9, dbmBonus: 1, lossDelta: -0.2, spikeReduction: 0.1 }
+      }
+    ];
+
+    const state = {
+      scenarioKey: 'home',
+      floors: createDefaultFloors(),
+      activeFloorId: 'floor-1',
+      selectedRoomId: 'desk',
+      layoutEditMode: false,
+      monitoring: true,
+      appliedFixes: new Set(),
+      expandedRecs: new Set(['lock-5ghz']),
+      activeFilter: 'all',
+      tickCount: 0,
+      pingHistory: [],
+      jitterHistory: [],
+      timeLabels: [],
+      peakPing: 148,
+      eventLogs: [],
+      timerId: null,
+      chart: null,
+      editingRoomId: null,
+      editingFloorId: null,
+      dragTarget: null
+    };
+
+    // Restore persisted state safely
+    try {
+      const savedFixes = localStorage.getItem('netpulse_applied_fixes');
+      if (savedFixes) {
+        const parsed = JSON.parse(savedFixes);
+        if (Array.isArray(parsed)) parsed.forEach(id => state.appliedFixes.add(id));
+      }
+      const savedFloors = localStorage.getItem('netpulse_custom_floors_v1');
+      if (savedFloors) {
+        const parsedFloors = JSON.parse(savedFloors);
+        if (Array.isArray(parsedFloors) && parsedFloors.length > 0 && parsedFloors[0].rooms && parsedFloors[0].rooms.length > 0) {
+          state.floors = parsedFloors;
+          state.activeFloorId = parsedFloors[0].id;
+          state.selectedRoomId = parsedFloors[0].rooms[0].id;
+        }
+      }
+    } catch (_) {}
+
+    function saveState() {
+      try {
+        localStorage.setItem('netpulse_applied_fixes', JSON.stringify(Array.from(state.appliedFixes)));
+        localStorage.setItem('netpulse_custom_floors_v1', JSON.stringify(state.floors));
+      } catch (_) {}
+    }
+
+    function getScenario() {
+      return SCENARIOS[state.scenarioKey];
+    }
+
+    function getActiveFloor() {
+      let floor = state.floors.find(f => f.id === state.activeFloorId);
+      if (!floor) {
+        floor = state.floors[0];
+        state.activeFloorId = floor.id;
+      }
+      return floor;
+    }
+
+    function getRoomById(roomId) {
+      for (const floor of state.floors) {
+        const found = floor.rooms.find(r => r.id === roomId);
+        if (found) return { room: found, floor };
+      }
+      const f = getActiveFloor();
+      state.selectedRoomId = f.rooms[0].id;
+      return { room: f.rooms[0], floor: f };
+    }
+
+    function estimateDbmFromPosition(room, floor) {
+      const cx = room.x + room.w / 2;
+      const cy = room.y + room.h / 2;
+      const rx = floor.routerPos ? floor.routerPos.x : 112;
+      const ry = floor.routerPos ? floor.routerPos.y : 74;
+      const dist = Math.hypot(cx - rx, cy - ry);
+      const floorPenalty = floor.hasRouter ? 0 : -9;
+      const estimated = Math.round(-45 - (dist / 10.5) + floorPenalty);
+      return Math.max(-88, Math.min(-42, estimated));
+    }
+
+    function getComputedRoomMetrics(roomId) {
+      const scenario = getScenario();
+      const { room, floor } = getRoomById(roomId);
+      let dbm = room.baseDbm + (room.manualDbm ? 0 : scenario.dbmOffset) + (floor.hasRouter || room.manualDbm ? 0 : -4);
+      let ping = room.basePing + (room.manualDbm ? 0 : scenario.pingOffset);
+      let jitter = room.baseJitter + (room.manualDbm ? 0 : scenario.jitterOffset);
+      let loss = scenario.baseLoss;
+      let spikeReductionTotal = 0;
+      let locked5Ghz = false;
+
+      const isWeakRoom = dbm <= -67 || !floor.hasRouter;
+
+      state.appliedFixes.forEach(fixId => {
+        const rec = RECOMMENDATIONS.find(r => r.id === fixId);
+        if (!rec) return;
+        const eff = rec.effects;
+        if (eff.weakRoomsBoost) {
+          if (isWeakRoom) {
+            dbm += eff.dbmBonus;
+            ping += eff.pingDelta;
+            jitter += eff.jitterDelta;
+          } else {
+            dbm += 2;
+            ping += -1;
+            jitter += -0.4;
+          }
+        } else {
+          dbm += eff.dbmBonus;
+          ping += eff.pingDelta;
+          jitter += eff.jitterDelta;
+        }
+        loss += eff.lossDelta;
+        spikeReductionTotal += eff.spikeReduction;
+        if (eff.locks5Ghz) locked5Ghz = true;
+      });
+
+      dbm = Math.max(-92, Math.min(-40, Math.round(dbm)));
+      ping = Math.max(6, Number(ping.toFixed(1)));
+      jitter = Math.max(0.5, Number(jitter.toFixed(1)));
+      loss = Math.max(0, Number(loss.toFixed(1)));
+      const effectiveSpikeChance = Math.max(0.01, scenario.spikeChance * Math.max(0.05, 1 - spikeReductionTotal));
+      const band = locked5Ghz ? '5 GHz' : (room.band || (dbm >= -66 ? '5 GHz' : '2.4 GHz'));
+      const channel = locked5Ghz ? 'Ch 36' : (room.channel || (band === '5 GHz' ? 'Ch 36' : 'Ch 6'));
+
+      return { ...room, floorName: floor.name, floorHasRouter: floor.hasRouter, dbm, ping, jitter, loss, effectiveSpikeChance, band, channel, locked5Ghz };
+    }
+
+    function getAllWeakRooms() {
+      const weak = [];
+      state.floors.forEach(floor => {
+        floor.rooms.forEach(room => {
+          const m = getComputedRoomMetrics(room.id);
+          if (m.dbm <= -69) weak.push({ name: room.name, floorName: floor.name, dbm: m.dbm });
+        });
+      });
+      return weak;
+    }
+
+    function getSignalGrade(dbm) {
+      if (dbm >= -58) return { label: 'Güçlü', color: 'emerald', hex: '#10b981', fill: 'rgba(16, 185, 129, 0.14)' };
+      if (dbm >= -69) return { label: 'Orta', color: 'cyan', hex: '#38bdf8', fill: 'rgba(56, 189, 248, 0.11)' };
+      return { label: 'Zayıf', color: 'amber', hex: '#f59e0b', fill: 'rgba(245, 158, 11, 0.14)' };
+    }
+
+    function computeHealthScore() {
+      const m = getComputedRoomMetrics(state.selectedRoomId);
+      let score = 100;
+      score -= Math.max(0, (m.ping - 12) * 0.9);
+      score -= Math.max(0, (m.jitter - 1.5) * 2.4);
+      score -= Math.max(0, (-54 - m.dbm) * 0.75);
+      score -= m.loss * 7.5;
+      score += state.appliedFixes.size * 2.2;
+      return Math.max(24, Math.min(99, Math.round(score)));
+    }
+
+    function formatTimeNow() {
+      return new Date().toTimeString().slice(0, 8);
+    }
+
+    function pushLog(message, level = 'info') {
+      state.eventLogs.unshift({ time: formatTimeNow(), message, level });
+      if (state.eventLogs.length > 20) state.eventLogs.pop();
+      renderEventLog();
+    }
+
+    function showToast(message, tone = 'cyan') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const toneStyles = {
+        cyan: 'border-cyan-400/40 bg-obsidian-900/95 text-cyan-100',
+        emerald: 'border-emerald-400/40 bg-obsidian-900/95 text-emerald-100',
+        amber: 'border-amber-400/40 bg-obsidian-900/95 text-amber-100'
+      };
+      el.className = `pointer-events-auto flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${toneStyles[tone] || toneStyles.cyan}`;
+      el.innerHTML = `<span class="h-2 w-2 rounded-full ${tone === 'emerald' ? 'bg-emerald-400' : tone === 'amber' ? 'bg-amber-400' : 'bg-cyan-400'}"></span><span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'emerald')).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'emerald');
+      } catch (_) {
+        showToast('Kopyalama desteklenmedi.', 'amber');
+      }
+      ta.remove();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    // =========================================================================
+    // Telemetry Chart & Simulation
+    // =========================================================================
+
+    function seedInitialTelemetry() {
+      const m = getComputedRoomMetrics(state.selectedRoomId);
+      state.pingHistory = [];
+      state.jitterHistory = [];
+      state.timeLabels = [];
+      state.peakPing = Math.round(m.ping + 6);
+
+      const now = Date.now();
+      for (let i = 29; i >= 0; i--) {
+        const t = new Date(now - i * 1000).toTimeString().slice(3, 8);
+        let p = m.ping + (Math.random() - 0.5) * 4;
+        let j = m.jitter + (Math.random() - 0.5) * 1.4;
+        if (i === 8 && !state.appliedFixes.has('lock-5ghz')) {
+          p = Math.round(m.ping + getScenario().spikeMagnitude * 0.85);
+          j = Number((m.jitter + 14.2).toFixed(1));
+          state.peakPing = Math.max(state.peakPing, Math.round(p));
+        }
+        state.timeLabels.push(t);
+        state.pingHistory.push(Math.max(6, Number(p.toFixed(1))));
+        state.jitterHistory.push(Math.max(0.4, Number(j.toFixed(1))));
+      }
+    }
+
+    function initChart() {
+      const ctx = document.getElementById('telemetryChart').getContext('2d');
+      const cyanGrad = ctx.createLinearGradient(0, 0, 0, 240);
+      cyanGrad.addColorStop(0, 'rgba(34, 211, 238, 0.28)');
+      cyanGrad.addColorStop(1, 'rgba(34, 211, 238, 0.0)');
+
+      state.chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: state.timeLabels,
+          datasets: [
+            {
+              label: 'Ping (ms)',
+              data: state.pingHistory,
+              borderColor: '#22d3ee',
+              backgroundColor: cyanGrad,
+              borderWidth: 2,
+              fill: true,
+              tension: 0.35,
+              pointRadius: (c) => (c.raw > 65 ? 4.5 : 0),
+              pointBackgroundColor: '#f59e0b',
+              pointBorderColor: '#fffbeb',
+              pointBorderWidth: 1.5
+            },
+            {
+              label: 'Jitter (ms)',
+              data: state.jitterHistory,
+              borderColor: '#f59e0b',
+              backgroundColor: 'transparent',
+              borderWidth: 1.6,
+              borderDash: [4, 3],
+              fill: false,
+              tension: 0.35,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 240 },
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(9, 16, 29, 0.95)',
+              borderColor: 'rgba(56, 189, 248, 0.35)',
+              borderWidth: 1,
+              titleColor: '#e2e8f0',
+              bodyColor: '#bae6fd',
+              padding: 9,
+              displayColors: true
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(148, 163, 184, 0.06)' },
+              ticks: { color: '#64748b', maxTicksLimit: 6, font: { family: 'JetBrains Mono', size: 10 } }
+            },
+            y: {
+              beginAtZero: true,
+              suggestedMax: 80,
+              grid: { color: 'rgba(148, 163, 184, 0.08)' },
+              ticks: {
+                color: '#64748b',
+                font: { family: 'JetBrains Mono', size: 10 },
+                callback: (v) => v + ' ms'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    let spikeCalloutTimeout = null;
+    function showSpikeCallout(text) {
+      const el = document.getElementById('spikeCallout');
+      document.getElementById('spikeCalloutText').textContent = text;
+      el.classList.remove('hidden');
+      if (spikeCalloutTimeout) clearTimeout(spikeCalloutTimeout);
+      spikeCalloutTimeout = setTimeout(() => el.classList.add('hidden'), 4200);
+    }
+
+    function stepTelemetry(forceSpike = false) {
+      const m = getComputedRoomMetrics(state.selectedRoomId);
+      const scenario = getScenario();
+      state.tickCount += 1;
+
+      const isSpike = forceSpike || (Math.random() < m.effectiveSpikeChance * 0.45);
+      let nextPing = m.ping + (Math.random() - 0.5) * (m.jitter * 0.9);
+      let nextJitter = m.jitter + (Math.random() - 0.5) * 1.1;
+
+      if (isSpike) {
+        const mag = forceSpike
+          ? (state.appliedFixes.has('lock-5ghz') ? 48 : scenario.spikeMagnitude)
+          : scenario.spikeMagnitude * (0.65 + Math.random() * 0.45);
+        nextPing = m.ping + mag;
+        nextJitter = m.jitter + Math.min(24, mag * 0.14);
+        const roundedSpike = Math.round(nextPing);
+        state.peakPing = Math.max(state.peakPing, roundedSpike);
+        showSpikeCallout(`Sıçrama algılandı: ${roundedSpike} ms (${m.name})`);
+        pushLog(`SIÇRAMA: ${m.floorName} / ${m.name} bölgesinde ${roundedSpike} ms RTT ve ${nextJitter.toFixed(1)} ms jitter tespit edildi.`, 'warn');
+      }
+
+      nextPing = Math.max(6, Number(nextPing.toFixed(1)));
+      nextJitter = Math.max(0.4, Number(nextJitter.toFixed(1)));
+
+      state.timeLabels.push(new Date().toTimeString().slice(3, 8));
+      state.pingHistory.push(nextPing);
+      state.jitterHistory.push(nextJitter);
+
+      if (state.timeLabels.length > 30) {
+        state.timeLabels.shift();
+        state.pingHistory.shift();
+        state.jitterHistory.shift();
+      }
+
+      if (state.chart) state.chart.update('none');
+      renderKPIs(nextPing, nextJitter);
+    }
+
+    function startMonitoringLoop() {
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = setInterval(() => {
+        if (state.monitoring) stepTelemetry(false);
+      }, 1300);
+    }
+
+    // =========================================================================
+    // Rendering: KPIs, Dynamic Floor Tabs, Dynamic SVG Map, Rooms & Recs
+    // =========================================================================
+
+    function renderKPIs(latestPing, latestJitter) {
+      const m = getComputedRoomMetrics(state.selectedRoomId);
+      const pingVal = latestPing !== undefined ? latestPing : (state.pingHistory[state.pingHistory.length - 1] || m.ping);
+      const jitterVal = latestJitter !== undefined ? latestJitter : (state.jitterHistory[state.jitterHistory.length - 1] || m.jitter);
+      const avgPing = state.pingHistory.length
+        ? Math.round(state.pingHistory.reduce((a, b) => a + b, 0) / state.pingHistory.length)
+        : Math.round(m.ping);
+
+      document.getElementById('kpiPingVal').textContent = Math.round(pingVal);
+      document.getElementById('kpiPingMeta').textContent = `Ort: ${avgPing} ms • Pik: ${state.peakPing} ms`;
+      const pingBadge = document.getElementById('kpiPingBadge');
+      const pingBar = document.getElementById('kpiPingBar');
+      if (pingVal > 60) {
+        pingBadge.textContent = 'Sıçrama Algılandı';
+        pingBadge.className = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        pingBar.className = 'h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-500 transition-all duration-300';
+      } else if (pingVal > 28) {
+        pingBadge.textContent = 'Orta Gecikme';
+        pingBadge.className = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        pingBar.className = 'h-full rounded-full bg-gradient-to-r from-cyan-400 to-amber-400 transition-all duration-300';
+      } else {
+        pingBadge.textContent = 'Normal • Hızlı';
+        pingBadge.className = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+        pingBar.className = 'h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300';
+      }
+      pingBar.style.width = `${Math.min(100, Math.max(10, (pingVal / 120) * 100))}%`;
+
+      document.getElementById('kpiJitterVal').textContent = jitterVal.toFixed(1);
+      const minJ = state.jitterHistory.length ? Math.min(...state.jitterHistory).toFixed(1) : jitterVal.toFixed(1);
+      const maxJ = state.jitterHistory.length ? Math.max(...state.jitterHistory).toFixed(1) : jitterVal.toFixed(1);
+      document.getElementById('kpiJitterMeta').textContent = `Aralık: ${minJ} – ${maxJ} ms`;
+      const jitterBadge = document.getElementById('kpiJitterBadge');
+      const jitterBar = document.getElementById('kpiJitterBar');
+      if (jitterVal > 8) {
+        jitterBadge.textContent = 'Yüksek Dalgalanma';
+        jitterBadge.className = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/30';
+      } else if (jitterVal > 3.5) {
+        jitterBadge.textContent = 'Dalgalı';
+        jitterBadge.className = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25';
+      } else {
+        jitterBadge.textContent = 'Kararlı';
+        jitterBadge.className = 'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+      }
+      jitterBar.style.width = `${Math.min(100, Math.max(8, (jitterVal / 16) * 100))}%`;
+
+      const grade = getSignalGrade(m.dbm);
+      document.getElementById('kpiSignalVal').textContent = m.dbm;
+      document.getElementById('kpiSignalRoom').textContent = `${m.name}${m.manualDbm ? ' (Manuel)' : ''}`;
+      const sigBadge = document.getElementById('kpiSignalBadge');
+      sigBadge.textContent = `${grade.label} • ${m.band}`;
+      sigBadge.className = `inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        grade.color === 'emerald'
+          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
+          : grade.color === 'cyan'
+            ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/25'
+            : 'bg-amber-500/15 text-amber-300 border border-amber-500/25'
+      }`;
+      const sigPercent = Math.min(100, Math.max(15, ((m.dbm + 92) / 52) * 100));
+      document.getElementById('kpiSignalBar').style.width = `${sigPercent}%`;
+
+      const health = computeHealthScore();
+      document.getElementById('kpiHealthVal').textContent = health;
+      document.getElementById('kpiFixesCount').textContent = `${state.appliedFixes.size} / ${RECOMMENDATIONS.length} öneri uygulandı`;
+      const lossBadge = document.getElementById('kpiLossBadge');
+      lossBadge.textContent = `Kayıp: %${m.loss.toFixed(1)}`;
+      lossBadge.className = `inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium font-mono ${
+        m.loss <= 0.2
+          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
+          : m.loss <= 1.0
+            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25'
+            : 'bg-rose-500/15 text-rose-300 border border-rose-500/25'
+      }`;
+      const healthBar = document.getElementById('kpiHealthBar');
+      healthBar.style.width = `${health}%`;
+      healthBar.className = health >= 85
+        ? 'h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300'
+        : health >= 65
+          ? 'h-full rounded-full bg-gradient-to-r from-amber-400 to-cyan-400 transition-all duration-300'
+          : 'h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-300';
+
+      const bandLockBadge = document.getElementById('bandLockBadge');
+      if (m.locked5Ghz) {
+        bandLockBadge.className = 'inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300';
+        bandLockBadge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span><span>5 GHz Kilitli (Ch 36)</span>';
+      } else {
+        bandLockBadge.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-400/30 px-2.5 py-0.5 text-[11px] font-medium text-amber-300';
+        bandLockBadge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span><span>2.4 / 5 GHz Karma</span>';
+      }
+    }
+
+    function renderFloorTabs() {
+      const container = document.getElementById('floorTabs');
+      container.innerHTML = '';
+      state.floors.forEach(floor => {
+        const active = floor.id === state.activeFloorId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+          active
+            ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/35'
+            : 'text-slate-400 hover:text-slate-200 border border-transparent hover:bg-slate-800/60'
+        }`;
+        btn.innerHTML = `
+          <span>${escapeHtml(floor.name)}</span>
+          ${floor.hasRouter ? '<span class="h-1.5 w-1.5 rounded-full bg-cyan-400" title="Modem bu katta"></span>' : ''}
+        `;
+        btn.addEventListener('click', () => {
+          state.activeFloorId = floor.id;
+          if (!floor.rooms.some(r => r.id === state.selectedRoomId)) {
+            state.selectedRoomId = floor.rooms[0].id;
+          }
+          renderFloorPlanAndRooms();
+          renderKPIs();
+          renderRecommendations();
+          pushLog(`Kat değiştirildi: ${floor.name}`, 'info');
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderFloorPlanSvg() {
+      const floor = getActiveFloor();
+      const svg = document.getElementById('floorPlanSvg');
+      const rx = floor.routerPos ? floor.routerPos.x : 112;
+      const ry = floor.routerPos ? floor.routerPos.y : 74;
+      const hasMesh = state.appliedFixes.has('mesh-hallway');
+
+      let markup = `
+        <defs>
+          <radialGradient id="routerGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#22d3ee" stop-opacity="${floor.hasRouter ? '0.32' : '0.16'}" />
+            <stop offset="60%" stop-color="#14b8a6" stop-opacity="0.08" />
+            <stop offset="100%" stop-color="#050912" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="meshGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#10b981" stop-opacity="0.35" />
+            <stop offset="65%" stop-color="#10b981" stop-opacity="0.08" />
+            <stop offset="100%" stop-color="#050912" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <rect x="8" y="8" width="404" height="214" rx="10" fill="#0b1324" stroke="#1e293b" stroke-width="2" />
+        <circle cx="${rx}" cy="${ry}" r="108" fill="url(#routerGlow)" />
+        <circle cx="${rx}" cy="${ry}" r="42" fill="none" stroke="#22d3ee" stroke-opacity="0.2" stroke-dasharray="4 4" />
+        <circle cx="${rx}" cy="${ry}" r="84" fill="none" stroke="#22d3ee" stroke-opacity="0.13" stroke-dasharray="4 4" />
+        <circle cx="${rx}" cy="${ry}" r="126" fill="none" stroke="#22d3ee" stroke-opacity="0.08" stroke-dasharray="4 4" />
+      `;
+
+      if (hasMesh) {
+        markup += `
+          <g id="meshNodeGroup">
+            <circle cx="255" cy="116" r="78" fill="url(#meshGlow)" />
+            <circle cx="255" cy="116" r="36" fill="none" stroke="#10b981" stroke-opacity="0.3" stroke-dasharray="3 3" />
+            <circle cx="255" cy="116" r="6" fill="#10b981" stroke="#ecfdf5" stroke-width="1.5" />
+            <text x="255" y="133" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-weight="600">MESH</text>
+          </g>
+        `;
+      }
+
+      floor.rooms.forEach(room => {
+        const m = getComputedRoomMetrics(room.id);
+        const grade = getSignalGrade(m.dbm);
+        const isSelected = state.selectedRoomId === room.id;
+        const dotX = room.x + room.w - 22;
+        const dotY = room.y + room.h / 2 + 4;
+        const label = room.name.length > 20 ? room.name.slice(0, 19) + '…' : room.name;
+
+        markup += `
+          <g class="room-zone ${state.layoutEditMode ? 'draggable-active' : 'cursor-pointer'}" data-room-id="${room.id}">
+            <rect x="${room.x}" y="${room.y}" width="${room.w}" height="${room.h}" rx="6"
+              fill="${grade.fill}"
+              stroke="${isSelected ? '#22d3ee' : grade.hex}"
+              stroke-width="${isSelected ? '2.4' : '1.4'}"
+              ${state.layoutEditMode ? 'stroke-dasharray="5 3"' : ''} />
+            <text x="${room.x + 10}" y="${room.y + 18}" fill="#e2e8f0" font-size="10.2" font-weight="600">${escapeHtml(label)}</text>
+            <text x="${room.x + 10}" y="${room.y + 32}" fill="${grade.hex}" font-size="9.2" font-family="monospace">${m.dbm} dBm${room.manualDbm ? ' ★' : ''}</text>
+            ${isSelected ? `<circle cx="${dotX}" cy="${dotY}" r="10" fill="${grade.hex}" fill-opacity="0.22" class="radar-ring" />` : ''}
+            <circle cx="${dotX}" cy="${dotY}" r="5.5" fill="${grade.hex}" stroke="#050912" stroke-width="1.8" />
+            ${m.dbm <= -69 ? `<text x="${dotX}" y="${dotY + 3}" text-anchor="middle" fill="#050912" font-size="7.5" font-weight="800">!</text>` : ''}
+          </g>
+        `;
+      });
+
+      // Router Node (draggable in layout edit mode)
+      markup += `
+        <g id="routerSvgNode" class="${state.layoutEditMode ? 'draggable-active' : ''}" transform="translate(${rx}, ${ry})">
+          <circle r="10.5" fill="${floor.hasRouter ? '#083344' : '#1e293b'}" stroke="${floor.hasRouter ? '#22d3ee' : '#64748b'}" stroke-width="1.8" />
+          <circle r="3" fill="${floor.hasRouter ? '#22d3ee' : '#94a3b8'}" />
+          <text y="21" text-anchor="middle" fill="${floor.hasRouter ? '#67e8f9' : '#94a3b8'}" font-size="8" font-weight="600">${floor.hasRouter ? 'MODEM' : 'ALT/ÜST MODEM'}</text>
+        </g>
+      `;
+
+      svg.innerHTML = markup;
+    }
+
+    function renderFloorPlanAndRooms() {
+      const floor = getActiveFloor();
+      renderFloorTabs();
+      renderFloorPlanSvg();
+
+      document.getElementById('roomListHeading').textContent = `${floor.name} — Odalar (${floor.rooms.length})`;
+      const listEl = document.getElementById('roomList');
+      listEl.innerHTML = '';
+
+      floor.rooms.forEach(room => {
+        const m = getComputedRoomMetrics(room.id);
+        const grade = getSignalGrade(m.dbm);
+        const isSelected = state.selectedRoomId === room.id;
+
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 border transition ${
+          isSelected
+            ? 'bg-cyan-500/12 border-cyan-400/45 shadow-sm'
+            : 'bg-obsidian-950/60 border-slate-800/80 hover:border-slate-700'
+        }`;
+
+        row.innerHTML = `
+          <button type="button" data-select-room="${room.id}" class="flex-1 flex items-center justify-between gap-2 text-left min-w-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="h-2.5 w-2.5 rounded-full shrink-0" style="background-color: ${grade.hex}"></span>
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-100 truncate">${escapeHtml(m.name)}${room.manualDbm ? ' <span class="text-[9px] text-cyan-400 font-mono">[Manuel]</span>' : ''}</div>
+                <div class="text-[10px] text-slate-400 font-mono">${m.band} • ${m.channel} • ~${Math.round(m.ping)} ms</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-xs font-mono font-semibold" style="color: ${grade.hex}">${m.dbm} dBm</span>
+              <span class="rounded-md px-1.5 py-0.5 text-[10px] font-medium border ${
+                grade.color === 'emerald'
+                  ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                  : grade.color === 'cyan'
+                    ? 'bg-cyan-500/10 text-cyan-300 border-cyan-500/25'
+                    : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+              }">${grade.label}</span>
+            </div>
+          </button>
+          <button type="button" data-edit-room="${room.id}" class="shrink-0 rounded-lg p-1.5 text-slate-400 hover:text-cyan-300 hover:bg-slate-800/80 transition" title="Odayı düzenle">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+          </button>
+        `;
+        listEl.appendChild(row);
+      });
+
+      const activeRoom = getComputedRoomMetrics(state.selectedRoomId);
+      document.getElementById('chartSubtitle').textContent =
+        `Seçili oda: ${activeRoom.floorName} / ${activeRoom.name} (${activeRoom.band} • ${activeRoom.channel})`;
+
+      renderChannelSpectrum();
+      lucide.createIcons();
+    }
+
+    function renderChannelSpectrum() {
+      const scenario = getScenario();
+      const barsEl = document.getElementById('channelBars');
+      const statusText = document.getElementById('channelStatusText');
+      const locked5 = state.appliedFixes.has('lock-5ghz');
+      const iotFixed = state.appliedFixes.has('iot-isolate');
+
+      statusText.textContent = locked5
+        ? 'Kanal 36 (80 MHz) • Çakışma Yok'
+        : '2.4 GHz Kanal Çakışması Algılandı';
+      statusText.className = locked5 ? 'font-mono text-emerald-300' : 'font-mono text-amber-300';
+
+      barsEl.innerHTML = '';
+      scenario.channels.forEach(ch => {
+        let load = ch.load;
+        if (iotFixed && ch.band === '2.4') load = Math.max(20, load - 24);
+        if (locked5 && ch.label === '5G Ch36') load = Math.max(12, load - 6);
+
+        const colorClass = load >= 75 ? 'bg-rose-500/80' : load >= 45 ? 'bg-amber-400/80' : 'bg-emerald-400/80';
+        const wrap = document.createElement('div');
+        wrap.className = 'flex flex-col items-center gap-1';
+        wrap.innerHTML = `
+          <div class="w-full h-7 bg-slate-900 rounded-md flex items-end overflow-hidden p-0.5">
+            <div class="w-full rounded-sm transition-all duration-300 ${colorClass}" style="height: ${load}%"></div>
+          </div>
+          <span class="text-[9px] font-mono text-slate-400 truncate">${ch.label}</span>
+        `;
+        barsEl.appendChild(wrap);
+      });
+    }
+
+    function renderEventLog() {
+      const el = document.getElementById('eventLogList');
+      if (state.eventLogs.length === 0) {
+        el.innerHTML = '<div class="text-slate-500 py-2 text-center">Henüz kayıtlı olay yok. Canlı telemetri dinleniyor...</div>';
+        return;
+      }
+      el.innerHTML = state.eventLogs.map(item => {
+        const tone = item.level === 'warn' ? 'text-amber-300' : item.level === 'success' ? 'text-emerald-300' : 'text-slate-300';
+        return `
+          <div class="flex items-start gap-2 leading-snug">
+            <span class="text-slate-500 shrink-0">[${item.time}]</span>
+            <span class="${tone}">${escapeHtml(item.message)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRecommendations() {
+      const grid = document.getElementById('recommendationsGrid');
+      const appliedCount = state.appliedFixes.size;
+      const weakRooms = getAllWeakRooms();
+      const pendingCritical = RECOMMENDATIONS.filter(
+        r => (r.priority === 'critical' || r.priority === 'high') && !state.appliedFixes.has(r.id)
+      ).length;
+
+      document.getElementById('countAll').textContent = RECOMMENDATIONS.length;
+      document.getElementById('countCritical').textContent = RECOMMENDATIONS.filter(r => r.priority === 'critical' || r.priority === 'high').length;
+      document.getElementById('countPending').textContent = RECOMMENDATIONS.length - appliedCount;
+      document.getElementById('countApplied').textContent = appliedCount;
+
+      const statusPill = document.getElementById('diagStatusPill');
+      const diagSummary = document.getElementById('diagSummaryText');
+      const estGain = document.getElementById('estimatedGainText');
+      const weakNames = weakRooms.slice(0, 2).map(w => `${w.name} (${w.dbm} dBm)`).join(', ');
+
+      if (appliedCount === RECOMMENDATIONS.length) {
+        statusPill.textContent = 'Tüm İyileştirmeler Uygulandı';
+        statusPill.className = 'inline-flex items-center rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300';
+        diagSummary.textContent = 'Ağ yapılandırmanız optimize edildi. 5 GHz sabit kanal, mesh kapsaması ve QoS kuralları sayesinde ping sıçramaları minimize edildi.';
+        estGain.textContent = 'Optimum Durum Aktif';
+      } else if (pendingCritical === 0) {
+        statusPill.textContent = 'Kritik Sorun Yok • İnce Ayar Mevcut';
+        statusPill.className = 'inline-flex items-center rounded-full bg-cyan-500/15 border border-cyan-400/30 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300';
+        diagSummary.textContent = 'Temel gecikme ve ölü bölge sorunları giderildi. Kalan orta/düşük öncelikli önerilerle jitter ve kanal yoğunluğunu daha da düşürebilirsiniz.';
+        estGain.textContent = '-3.5 ms jitter • -%0.9 kayıp';
+      } else {
+        statusPill.textContent = `${pendingCritical} Kritik / Yüksek Sorun`;
+        statusPill.className = 'inline-flex items-center rounded-full bg-rose-500/15 border border-rose-400/30 px-2.5 py-0.5 text-[11px] font-medium text-rose-300';
+        diagSummary.textContent = weakNames
+          ? `Periyodik ping sıçramaları 2.4/5 GHz bant geçişlerinden, zayıf kapsama ise özellikle ${weakNames} bölgelerindeki sinyal kaybından kaynaklanıyor.`
+          : 'Periyodik ping sıçramaları 2.4 GHz / 5 GHz bant geçişlerinden ve komşu kanal çakışmasından kaynaklanıyor. Öncelikli adımları uygulayarak farkı canlı grafikte görün.';
+        estGain.textContent = '-110 ms pik • +15 dBm sinyal';
+      }
+
+      const filtered = RECOMMENDATIONS.filter(rec => {
+        const isApplied = state.appliedFixes.has(rec.id);
+        if (state.activeFilter === 'critical') return rec.priority === 'critical' || rec.priority === 'high';
+        if (state.activeFilter === 'pending') return !isApplied;
+        if (state.activeFilter === 'applied') return isApplied;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="md:col-span-2 rounded-xl border border-dashed border-slate-700 bg-obsidian-950/50 p-8 text-center text-xs text-slate-400">
+            Bu filtrede gösterilecek iyileştirme önerisi bulunmuyor.
+          </div>
+        `;
+        return;
+      }
+
+      const activeRoomMetrics = getComputedRoomMetrics(state.selectedRoomId);
+      grid.innerHTML = '';
+      filtered.forEach(rec => {
+        const isApplied = state.appliedFixes.has(rec.id);
+        const isExpanded = state.expandedRecs.has(rec.id);
+        const affectsSelected = rec.id === 'mesh-hallway' ? activeRoomMetrics.dbm <= -67 : true;
+
+        let dynamicDiagnosis = rec.diagnosis;
+        if (rec.id === 'mesh-hallway' && weakNames) {
+          dynamicDiagnosis = `${weakNames} bölgelerinde sinyal kritik eşiğin altında. Ara bir Mesh düğümü ile ölü bölge kapatılabilir.`;
+        }
+
+        const priorityStyle = rec.priority === 'critical'
+          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+          : rec.priority === 'high'
+            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            : rec.priority === 'medium'
+              ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+              : 'bg-slate-700/50 text-slate-300 border-slate-600/50';
+
+        const card = document.createElement('article');
+        card.className = `rounded-2xl p-4 border transition flex flex-col justify-between gap-3 ${
+          isApplied
+            ? 'bg-emerald-950/20 border-emerald-500/35'
+            : 'bg-obsidian-950/75 border-slate-800 hover:border-cyan-400/35'
+        }`;
+
+        card.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${priorityStyle}">
+                  ${rec.priorityLabel}
+                </span>
+                <span class="inline-flex items-center rounded-md bg-slate-800/90 border border-slate-700 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+                  ${rec.category}
+                </span>
+                ${affectsSelected ? '<span class="inline-flex items-center rounded-md bg-cyan-500/10 border border-cyan-400/25 px-1.5 py-0.5 text-[10px] text-cyan-300">Seçili Oda</span>' : ''}
+              </div>
+              <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 text-[11px] font-mono text-emerald-300">
+                ${rec.impactBadge}
+              </span>
+            </div>
+
+            <div>
+              <h3 class="text-sm font-semibold text-white leading-snug">${rec.title}</h3>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">${escapeHtml(dynamicDiagnosis)}</p>
+            </div>
+
+            <div>
+              <button type="button" data-action="toggle-steps" data-id="${rec.id}" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-cyan-300 hover:text-cyan-200 transition">
+                <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
+                <span>${isExpanded ? 'Uygulama Adımlarını Gizle' : 'Adım Adım Rehberi Göster (3 adım)'}</span>
+              </button>
+              <ol class="${isExpanded ? 'mt-2.5 space-y-1.5' : 'hidden'} rounded-xl bg-obsidian-900/90 border border-slate-800/90 p-3 text-xs text-slate-300 list-decimal list-inside">
+                ${rec.steps.map(step => `<li class="leading-relaxed">${step}</li>`).join('')}
+              </ol>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/70">
+            <button type="button" data-action="toggle-apply" data-id="${rec.id}" class="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              isApplied
+                ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40'
+                : 'bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/35'
+            }">
+              <i data-lucide="${isApplied ? 'check-circle-2' : 'wrench'}" class="w-3.5 h-3.5"></i>
+              <span>${isApplied ? 'Uygulandı (Geri Al)' : 'Uygula / Simüle Et'}</span>
+            </button>
+
+            <button type="button" data-action="copy-steps" data-id="${rec.id}" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Adımları Kopyala</span>
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // Room & Floor Modals + Drag-and-Drop SVG Editor
+    // =========================================================================
+
+    function openRoomModal(roomId = null) {
+      const floor = getActiveFloor();
+      state.editingRoomId = roomId;
+      const modal = document.getElementById('roomModal');
+      const titleEl = document.getElementById('roomModalTitle');
+      const delBtn = document.getElementById('deleteRoomBtn');
+
+      if (roomId) {
+        const room = floor.rooms.find(r => r.id === roomId);
+        if (!room) return;
+        titleEl.textContent = 'Odayı Kişiselleştir';
+        document.getElementById('roomNameInput').value = room.name;
+        document.getElementById('roomDbmInput').value = room.baseDbm;
+        document.getElementById('roomPingInput').value = room.basePing;
+        document.getElementById('roomJitterInput').value = room.baseJitter;
+        document.getElementById('roomBandSelect').value = room.band || '5 GHz';
+        document.getElementById('roomSizeSelect').value = room.size || 'md';
+        document.getElementById('roomManualDbmCheck').checked = Boolean(room.manualDbm);
+        if (floor.rooms.length > 1) delBtn.classList.remove('hidden');
+        else delBtn.classList.add('hidden');
+      } else {
+        titleEl.textContent = `${floor.name} — Yeni Oda Ekle`;
+        document.getElementById('roomNameInput').value = '';
+        document.getElementById('roomDbmInput').value = floor.hasRouter ? -62 : -74;
+        document.getElementById('roomPingInput').value = floor.hasRouter ? 19 : 31;
+        document.getElementById('roomJitterInput').value = floor.hasRouter ? 3.8 : 7.5;
+        document.getElementById('roomBandSelect').value = floor.hasRouter ? '5 GHz' : '2.4 GHz';
+        document.getElementById('roomSizeSelect').value = 'md';
+        document.getElementById('roomManualDbmCheck').checked = false;
+        delBtn.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function openFloorModal(floorId = null) {
+      state.editingFloorId = floorId;
+      const modal = document.getElementById('floorModal');
+      const titleEl = document.getElementById('floorModalTitle');
+      const delBtn = document.getElementById('deleteFloorBtn');
+
+      if (floorId) {
+        const floor = state.floors.find(f => f.id === floorId);
+        if (!floor) return;
+        titleEl.textContent = 'Katı Düzenle';
+        document.getElementById('floorNameInput').value = floor.name;
+        document.getElementById('floorHasRouterCheck').checked = Boolean(floor.hasRouter);
+        if (state.floors.length > 1) delBtn.classList.remove('hidden');
+        else delBtn.classList.add('hidden');
+      } else {
+        titleEl.textContent = 'Yeni Kat Ekle';
+        document.getElementById('floorNameInput').value = `${state.floors.length + 1}. Kat`;
+        document.getElementById('floorHasRouterCheck').checked = false;
+        delBtn.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function getSvgPoint(svg, evt) {
+      const rect = svg.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * 420,
+        y: ((clientY - rect.top) / rect.height) * 230
+      };
+    }
+
+    function setupSvgInteractions() {
+      const svg = document.getElementById('floorPlanSvg');
+
+      svg.addEventListener('pointerdown', (e) => {
+        const routerEl = e.target.closest('#routerSvgNode');
+        const roomEl = e.target.closest('.room-zone');
+
+        if (!state.layoutEditMode) {
+          if (roomEl) {
+            const roomId = roomEl.getAttribute('data-room-id');
+            if (roomId) selectRoom(roomId);
+          }
+          return;
+        }
+
+        const pt = getSvgPoint(svg, e);
+        const floor = getActiveFloor();
+
+        if (routerEl) {
+          state.dragTarget = { type: 'router', offsetX: pt.x - floor.routerPos.x, offsetY: pt.y - floor.routerPos.y };
+          svg.setPointerCapture(e.pointerId);
+        } else if (roomEl) {
+          const roomId = roomEl.getAttribute('data-room-id');
+          const room = floor.rooms.find(r => r.id === roomId);
+          if (room) {
+            state.selectedRoomId = room.id;
+            state.dragTarget = { type: 'room', room, offsetX: pt.x - room.x, offsetY: pt.y - room.y };
+            svg.setPointerCapture(e.pointerId);
+          }
+        }
+      });
+
+      svg.addEventListener('pointermove', (e) => {
+        if (!state.dragTarget) return;
+        const pt = getSvgPoint(svg, e);
+        const floor = getActiveFloor();
+
+        if (state.dragTarget.type === 'router') {
+          floor.routerPos.x = Math.max(24, Math.min(396, Math.round(pt.x - state.dragTarget.offsetX)));
+          floor.routerPos.y = Math.max(24, Math.min(200, Math.round(pt.y - state.dragTarget.offsetY)));
+          floor.rooms.forEach(r => {
+            if (!r.manualDbm) r.baseDbm = estimateDbmFromPosition(r, floor);
+          });
+          renderFloorPlanSvg();
+        } else if (state.dragTarget.type === 'room') {
+          const r = state.dragTarget.room;
+          r.x = Math.max(12, Math.min(408 - r.w, Math.round(pt.x - state.dragTarget.offsetX)));
+          r.y = Math.max(12, Math.min(218 - r.h, Math.round(pt.y - state.dragTarget.offsetY)));
+          if (!r.manualDbm) r.baseDbm = estimateDbmFromPosition(r, floor);
+          renderFloorPlanSvg();
+        }
+      });
+
+      const endDrag = () => {
+        if (!state.dragTarget) return;
+        const type = state.dragTarget.type;
+        state.dragTarget = null;
+        saveState();
+        renderFloorPlanAndRooms();
+        renderKPIs();
+        renderRecommendations();
+        pushLog(type === 'router' ? 'Modem konumu güncellendi ve oda sinyalleri yeniden hesaplandı.' : 'Oda yerleşimi güncellendi.', 'info');
+      };
+
+      svg.addEventListener('pointerup', endDrag);
+      svg.addEventListener('pointercancel', endDrag);
+    }
+
+    // =========================================================================
+    // User Actions & Event Handlers
+    // =========================================================================
+
+    function selectRoom(roomId) {
+      state.selectedRoomId = roomId;
+      const m = getComputedRoomMetrics(roomId);
+      renderFloorPlanAndRooms();
+      renderKPIs(m.ping, m.jitter);
+      renderRecommendations();
+      pushLog(`Oda seçildi: ${m.floorName} / ${m.name} (${m.dbm} dBm, ${m.band}).`, 'info');
+    }
+
+    function toggleFix(fixId) {
+      const rec = RECOMMENDATIONS.find(r => r.id === fixId);
+      if (!rec) return;
+
+      if (state.appliedFixes.has(fixId)) {
+        state.appliedFixes.delete(fixId);
+        pushLog(`İyileştirme geri alındı: ${rec.title}`, 'info');
+        showToast('İyileştirme geri alındı.', 'amber');
+      } else {
+        state.appliedFixes.add(fixId);
+        pushLog(`İYİLEŞTİRME UYGULANDI: ${rec.title} (${rec.impactBadge})`, 'success');
+        showToast(`Uygulandı: ${rec.impactBadge}`, 'emerald');
+      }
+
+      saveState();
+      const m = getComputedRoomMetrics(state.selectedRoomId);
+      state.peakPing = Math.max(Math.round(m.ping + 4), Math.round(state.peakPing * (state.appliedFixes.has('lock-5ghz') ? 0.55 : 1)));
+      renderFloorPlanAndRooms();
+      renderRecommendations();
+      stepTelemetry(false);
+    }
+
+    function buildDiagnosticReportObject() {
+      const floorsReport = state.floors.map(floor => ({
+        floor_name: floor.name,
+        has_router: floor.hasRouter,
+        rooms: floor.rooms.map(r => {
+          const m = getComputedRoomMetrics(r.id);
+          return {
+            name: m.name,
+            rssi_dbm: m.dbm,
+            manual_measurement: Boolean(r.manualDbm),
+            avg_ping_ms: m.ping,
+            jitter_ms: m.jitter,
+            band: m.band,
+            channel: m.channel
+          };
+        })
+      }));
+      return {
+        app: 'NetPulse Local AI v1.3.0',
+        mode: 'Simulation / Manual Measurement',
+        timestamp: new Date().toISOString(),
+        profile: getScenario().name,
+        health_score: computeHealthScore(),
+        applied_recommendations: RECOMMENDATIONS.filter(r => state.appliedFixes.has(r.id)).map(r => r.title),
+        pending_recommendations: RECOMMENDATIONS.filter(r => !state.appliedFixes.has(r.id)).map(r => ({
+          priority: r.priorityLabel,
+          title: r.title,
+          expected_impact: r.impactBadge
+        })),
+        floors: floorsReport
+      };
+    }
+
+    function attachEventListeners() {
+      setupSvgInteractions();
+
+      // Delegated clicks on Room List (select or edit)
+      document.getElementById('roomList').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('button[data-edit-room]');
+        if (editBtn) {
+          openRoomModal(editBtn.getAttribute('data-edit-room'));
+          return;
+        }
+        const selectBtn = e.target.closest('button[data-select-room]');
+        if (selectBtn) {
+          selectRoom(selectBtn.getAttribute('data-select-room'));
+        }
+      });
+
+      // Toggle Layout Drag-and-Drop Mode
+      document.getElementById('toggleLayoutEditBtn').addEventListener('click', () => {
+        state.layoutEditMode = !state.layoutEditMode;
+        const btn = document.getElementById('toggleLayoutEditBtn');
+        const banner = document.getElementById('layoutEditBanner');
+        const txt = document.getElementById('layoutEditText');
+        if (state.layoutEditMode) {
+          btn.className = 'inline-flex items-center gap-1 rounded-lg bg-amber-500/20 border border-amber-400/50 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition';
+          txt.textContent = 'Bitti';
+          banner.classList.remove('hidden');
+        } else {
+          btn.className = 'inline-flex items-center gap-1 rounded-lg bg-slate-800/90 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-400/40 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition';
+          txt.textContent = 'Yerleşim';
+          banner.classList.add('hidden');
+        }
+        renderFloorPlanSvg();
+      });
+
+      // Add Room & Add/Edit Floor buttons
+      document.getElementById('addRoomBtn').addEventListener('click', () => openRoomModal(null));
+      document.getElementById('addFloorBtn').addEventListener('click', () => openFloorModal(null));
+      document.getElementById('editFloorBtn').addEventListener('click', () => openFloorModal(state.activeFloorId));
+
+      // Room Modal handlers
+      const roomModal = document.getElementById('roomModal');
+      const closeRoomModal = () => roomModal.classList.add('hidden');
+      document.getElementById('closeRoomModalBtn').addEventListener('click', closeRoomModal);
+      document.getElementById('cancelRoomModalBtn').addEventListener('click', closeRoomModal);
+      roomModal.addEventListener('click', (e) => { if (e.target === roomModal) closeRoomModal(); });
+
+      document.getElementById('roomForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const floor = getActiveFloor();
+        const name = document.getElementById('roomNameInput').value.trim();
+        if (!name) return;
+        const baseDbm = Number(document.getElementById('roomDbmInput').value);
+        const basePing = Number(document.getElementById('roomPingInput').value);
+        const baseJitter = Number(document.getElementById('roomJitterInput').value);
+        const band = document.getElementById('roomBandSelect').value;
+        const size = document.getElementById('roomSizeSelect').value;
+        const manualDbm = document.getElementById('roomManualDbmCheck').checked;
+        const dims = ROOM_SIZES[size] || ROOM_SIZES.md;
+
+        if (state.editingRoomId) {
+          const room = floor.rooms.find(r => r.id === state.editingRoomId);
+          if (room) {
+            room.name = name;
+            room.baseDbm = baseDbm;
+            room.basePing = basePing;
+            room.baseJitter = baseJitter;
+            room.band = band;
+            room.channel = band === '5 GHz' ? 'Ch 36' : band === '6 GHz' ? 'Ch 5' : 'Ch 6';
+            room.size = size;
+            room.w = dims.w;
+            room.h = dims.h;
+            room.x = Math.min(room.x, 408 - room.w);
+            room.y = Math.min(room.y, 218 - room.h);
+            room.manualDbm = manualDbm;
+            pushLog(`Oda güncellendi: ${name} (${baseDbm} dBm, ${band}).`, 'success');
+            showToast(`${name} güncellendi.`, 'emerald');
+          }
+        } else {
+          const idx = floor.rooms.length;
+          const newId = 'room-' + Date.now();
+          const newX = Math.min(408 - dims.w, 16 + (idx % 2) * 194);
+          const newY = Math.min(218 - dims.h, 16 + Math.floor(idx / 2) * 96);
+          floor.rooms.push({
+            id: newId,
+            name,
+            baseDbm,
+            basePing,
+            baseJitter,
+            band,
+            channel: band === '5 GHz' ? 'Ch 36' : band === '6 GHz' ? 'Ch 5' : 'Ch 6',
+            x: newX,
+            y: newY,
+            w: dims.w,
+            h: dims.h,
+            size,
+            manualDbm
+          });
+          state.selectedRoomId = newId;
+          pushLog(`Yeni oda eklendi: ${floor.name} / ${name} (${baseDbm} dBm).`, 'success');
+          showToast(`${name} eklendi.`, 'emerald');
+        }
+
+        saveState();
+        closeRoomModal();
+        renderFloorPlanAndRooms();
+        renderKPIs();
+        renderRecommendations();
+      });
+
+      document.getElementById('deleteRoomBtn').addEventListener('click', () => {
+        const floor = getActiveFloor();
+        if (floor.rooms.length <= 1 || !state.editingRoomId) return;
+        const removed = floor.rooms.find(r => r.id === state.editingRoomId);
+        floor.rooms = floor.rooms.filter(r => r.id !== state.editingRoomId);
+        if (state.selectedRoomId === state.editingRoomId) {
+          state.selectedRoomId = floor.rooms[0].id;
+        }
+        saveState();
+        closeRoomModal();
+        renderFloorPlanAndRooms();
+        renderKPIs();
+        renderRecommendations();
+        pushLog(`Oda silindi: ${removed ? removed.name : ''}`, 'info');
+        showToast('Oda kaldırıldı.', 'amber');
+      });
+
+      // Floor Modal handlers
+      const floorModal = document.getElementById('floorModal');
+      const closeFloorModal = () => floorModal.classList.add('hidden');
+      document.getElementById('closeFloorModalBtn').addEventListener('click', closeFloorModal);
+      document.getElementById('cancelFloorModalBtn').addEventListener('click', closeFloorModal);
+      floorModal.addEventListener('click', (e) => { if (e.target === floorModal) closeFloorModal(); });
+
+      document.getElementById('floorForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('floorNameInput').value.trim();
+        if (!name) return;
+        const hasRouter = document.getElementById('floorHasRouterCheck').checked;
+
+        if (hasRouter) {
+          state.floors.forEach(f => { f.hasRouter = false; });
+        }
+
+        if (state.editingFloorId) {
+          const floor = state.floors.find(f => f.id === state.editingFloorId);
+          if (floor) {
+            floor.name = name;
+            floor.hasRouter = hasRouter;
+            pushLog(`Kat güncellendi: ${name}`, 'success');
+            showToast(`${name} güncellendi.`, 'emerald');
+          }
+        } else {
+          const newFloorId = 'floor-' + Date.now();
+          const defaultRoomId = 'room-' + (Date.now() + 1);
+          state.floors.push({
+            id: newFloorId,
+            name,
+            hasRouter,
+            routerPos: { x: 112, y: 74 },
+            rooms: [
+              {
+                id: defaultRoomId,
+                name: 'Ana Oda',
+                baseDbm: hasRouter ? -54 : -73,
+                basePing: hasRouter ? 15 : 32,
+                baseJitter: hasRouter ? 2.6 : 8.4,
+                band: hasRouter ? '5 GHz' : '2.4 GHz',
+                channel: hasRouter ? 'Ch 36' : 'Ch 6',
+                x: 20,
+                y: 20,
+                w: 186,
+                h: 96,
+                size: 'md',
+                manualDbm: false
+              }
+            ]
+          });
+          state.activeFloorId = newFloorId;
+          state.selectedRoomId = defaultRoomId;
+          pushLog(`Yeni kat oluşturuldu: ${name}`, 'success');
+          showToast(`${name} eklendi.`, 'emerald');
+        }
+
+        saveState();
+        closeFloorModal();
+        renderFloorPlanAndRooms();
+        renderKPIs();
+        renderRecommendations();
+      });
+
+      document.getElementById('deleteFloorBtn').addEventListener('click', () => {
+        if (state.floors.length <= 1 || !state.editingFloorId) return;
+        const removed = state.floors.find(f => f.id === state.editingFloorId);
+        state.floors = state.floors.filter(f => f.id !== state.editingFloorId);
+        state.activeFloorId = state.floors[0].id;
+        state.selectedRoomId = state.floors[0].rooms[0].id;
+        saveState();
+        closeFloorModal();
+        renderFloorPlanAndRooms();
+        renderKPIs();
+        renderRecommendations();
+        pushLog(`Kat silindi: ${removed ? removed.name : ''}`, 'info');
+        showToast('Kat kaldırıldı.', 'amber');
+      });
+
+      // Scenario selector
+      document.getElementById('scenarioSelect').addEventListener('change', (e) => {
+        state.scenarioKey = e.target.value;
+        seedInitialTelemetry();
+        if (state.chart) {
+          state.chart.data.labels = state.timeLabels;
+          state.chart.data.datasets[0].data = state.pingHistory;
+          state.chart.data.datasets[1].data = state.jitterHistory;
+          state.chart.update();
+        }
+        renderFloorPlanAndRooms();
+        renderKPIs();
+        renderRecommendations();
+        pushLog(`Ağ profili değiştirildi: ${getScenario().name}`, 'info');
+        showToast(`Profil yüklendi: ${getScenario().name}`, 'cyan');
+      });
+
+      // Pause / Resume monitoring
+      document.getElementById('toggleMonitorBtn').addEventListener('click', () => {
+        state.monitoring = !state.monitoring;
+        const dotEl = document.getElementById('liveDot');
+        const btn = document.getElementById('toggleMonitorBtn');
+        if (state.monitoring) {
+          dotEl.classList.remove('opacity-30');
+          btn.innerHTML = '<i data-lucide="pause" class="w-3.5 h-3.5" id="toggleMonitorIcon"></i><span id="toggleMonitorText">Duraklat</span>';
+          pushLog('Canlı RTT ve jitter izleme devam ettiriliyor.', 'info');
+        } else {
+          dotEl.classList.add('opacity-30');
+          btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5" id="toggleMonitorIcon"></i><span id="toggleMonitorText">Devam Et</span>';
+          pushLog('Canlı izleme kullanıcı tarafından duraklatıldı.', 'info');
+        }
+        lucide.createIcons();
+      });
+
+      // Trigger Spike Test
+      document.getElementById('triggerSpikeBtn').addEventListener('click', () => {
+        stepTelemetry(true);
+        showToast('Gecikme sıçraması simüle edildi.', 'amber');
+      });
+
+      // Scan Current Room animation
+      document.getElementById('scanRoomBtn').addEventListener('click', () => {
+        const overlay = document.getElementById('scanOverlay');
+        overlay.classList.remove('hidden');
+        const m = getComputedRoomMetrics(state.selectedRoomId);
+        pushLog(`${m.floorName} / ${m.name} için sinyal taraması başlatıldı...`, 'info');
+        setTimeout(() => {
+          overlay.classList.add('hidden');
+          stepTelemetry(false);
+          pushLog(`Tarama tamamlandı: ${m.name} • ${m.dbm} dBm (${m.band} ${m.channel}).`, 'success');
+          showToast(`${m.name} taraması tamamlandı (${m.dbm} dBm)`, 'cyan');
+        }, 1200);
+      });
+
+      // Clear log
+      document.getElementById('clearLogBtn').addEventListener('click', () => {
+        state.eventLogs = [];
+        renderEventLog();
+      });
+
+      // Recommendations delegated clicks
+      document.getElementById('recommendationsGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        const rec = RECOMMENDATIONS.find(r => r.id === id);
+        if (!rec) return;
+
+        if (action === 'toggle-steps') {
+          if (state.expandedRecs.has(id)) state.expandedRecs.delete(id);
+          else state.expandedRecs.add(id);
+          renderRecommendations();
+        } else if (action === 'toggle-apply') {
+          toggleFix(id);
+        } else if (action === 'copy-steps') {
+          const formatted = `NetPulse Local AI — İyileştirme Önerisi\n[${rec.priorityLabel}] ${rec.title}\nEtki: ${rec.impactBadge}\n\nAdımlar:\n` +
+            rec.steps.map((s, idx) => `${idx + 1}. ${s}`).join('\n');
+          copyTextToClipboard(formatted, 'Uygulama adımları panoya kopyalandı.');
+        }
+      });
+
+      // Filter tabs
+      document.querySelectorAll('.rec-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeFilter = btn.getAttribute('data-filter');
+          document.querySelectorAll('.rec-filter-btn').forEach(b => {
+            const active = b.getAttribute('data-filter') === state.activeFilter;
+            b.className = active
+              ? 'rec-filter-btn rounded-lg px-3 py-1.5 text-xs font-medium bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 transition'
+              : 'rec-filter-btn rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 border border-transparent transition';
+          });
+          renderRecommendations();
+        });
+      });
+
+      // Apply all critical & high
+      document.getElementById('applyAllCriticalBtn').addEventListener('click', () => {
+        let added = 0;
+        RECOMMENDATIONS.forEach(r => {
+          if ((r.priority === 'critical' || r.priority === 'high') && !state.appliedFixes.has(r.id)) {
+            state.appliedFixes.add(r.id);
+            added += 1;
+          }
+        });
+        if (added > 0) {
+          saveState();
+          state.peakPing = Math.max(18, Math.round(state.peakPing * 0.45));
+          renderFloorPlanAndRooms();
+          renderRecommendations();
+          stepTelemetry(false);
+          pushLog(`${added} kritik/yüksek öncelikli iyileştirme toplu olarak uygulandı.`, 'success');
+          showToast('Kritik iyileştirmeler uygulandı!', 'emerald');
+        } else {
+          showToast('Tüm kritik öneriler zaten uygulanmış.', 'cyan');
+        }
+      });
+
+      // Reset all fixes
+      document.getElementById('resetFixesBtn').addEventListener('click', () => {
+        state.appliedFixes.clear();
+        saveState();
+        seedInitialTelemetry();
+        if (state.chart) {
+          state.chart.data.labels = state.timeLabels;
+          state.chart.data.datasets[0].data = state.pingHistory;
+          state.chart.data.datasets[1].data = state.jitterHistory;
+          state.chart.update();
+        }
+        renderFloorPlanAndRooms();
+        renderKPIs();
+        renderRecommendations();
+        pushLog('Simüle edilen iyileştirmeler başlangıç durumuna sıfırlandı.', 'info');
+        showToast('İyileştirmeler sıfırlandı.', 'amber');
+      });
+
+      // Export Report Modal
+      const modal = document.getElementById('reportModal');
+      document.getElementById('exportReportBtn').addEventListener('click', () => {
+        document.getElementById('reportJsonOutput').textContent = JSON.stringify(buildDiagnosticReportObject(), null, 2);
+        modal.classList.remove('hidden');
+      });
+      document.getElementById('closeReportModalBtn').addEventListener('click', () => modal.classList.add('hidden'));
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+      document.getElementById('copyReportBtn').addEventListener('click', () => {
+        copyTextToClipboard(document.getElementById('reportJsonOutput').textContent, 'Tanılama JSON raporu kopyalandı.');
+      });
+      document.getElementById('downloadReportBtn').addEventListener('click', () => {
+        const txt = document.getElementById('reportJsonOutput').textContent;
+        const blob = new Blob([txt], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `netpulse-rapor-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('JSON raporu indirildi.', 'emerald');
+      });
+    }
+
+    // =========================================================================
+    // Bootstrap
+    // =========================================================================
+
+    window.addEventListener('DOMContentLoaded', () => {
+      seedInitialTelemetry();
+      initChart();
+      renderFloorPlanAndRooms();
+      renderKPIs();
+      renderRecommendations();
+      attachEventListeners();
+      lucide.createIcons();
+
+      pushLog('NetPulse Local AI v1.3.0 başlatıldı (Simülasyon / Manuel Ölçüm modu).', 'success');
+      pushLog('İpucu: "+ Kat", "Oda Ekle" veya "Yerleşim" düğmeleriyle kendi evinin kat planını oluşturabilirsin.', 'info');
+
+      startMonitoringLoop();
+    });
+  </script>
+</body>
+</html>
